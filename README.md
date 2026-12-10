@@ -26,7 +26,7 @@ cd ~/emulator-android
 ```
 
 El primer arranque tarda unos minutos. Los siguientes son casi instantáneos (snapshot).
-El emulador se lanza desvinculado de la terminal: sigue abierto aunque la cierres. La ventana la muestra `scrcpy`; si la cierras, el emulador sigue vivo y la reabres con `./android-emulator.sh view`.
+El emulador se lanza desvinculado de la terminal: sigue abierto aunque cierres la terminal. La ventana es la **nativa del emulador** (no depende de adb, así que no se cierra sola). `./android-emulator.sh view` la trae al frente. Con `VIEWER=scrcpy` se usa [scrcpy](https://github.com/Genymobile/scrcpy) en su lugar (ver más abajo).
 
 ## Comandos
 
@@ -34,7 +34,7 @@ El emulador se lanza desvinculado de la terminal: sigue abierto aunque la cierre
 |---|---|
 | `install` | Instala JDK, SDK, emulador y la imagen más reciente, y crea el AVD. Es idempotente. |
 | `start [args]` | Arranca el emulador y espera a que Android termine de iniciar. |
-| `view` | Abre o reabre la ventana (scrcpy). Si se corta la conexión con el emulador, la ventana se reabre sola en ~1 s. Si la cierras tú, se queda cerrada. Cerrar la ventana no apaga el emulador. |
+| `view` | Trae la ventana nativa al frente. Con `VIEWER=scrcpy` abre scrcpy vigilado: si se corta la conexión adb, se reabre solo en ~1 s; si lo cierras tú, se queda cerrado y el emulador sigue vivo. |
 | `stop` | Detiene el emulador. |
 | `scroll up|down [n]` | Hace scroll con un gesto limpio, sin la inercia doble del trackpad. |
 | `type 'texto'` | Escribe texto en el campo enfocado (útil para `@` y símbolos). |
@@ -71,7 +71,7 @@ API=36 RAM_MB=4096 CORES=4 DATA_SIZE=8G ./android-emulator.sh install
 | `CORES` | `4` | Núcleos de CPU |
 | `DATA_SIZE` | `16G` | Tamaño de la partición de datos |
 | `GPU_MODE` | `host` | `host`, `swiftshader_indirect`, etc. (`angle_indirect` corrompe el texto en Chrome, no usar) |
-| `VIEWER` | `auto` | `auto` usa scrcpy si está instalado; `emulator` usa la ventana nativa |
+| `VIEWER` | `auto` | `auto` y `emulator` usan la ventana nativa; `scrcpy` usa scrcpy (se instala con `install` solo si `VIEWER=scrcpy`) |
 | `GUEST_ANGLE` | `auto` | `auto` lo activa solo en API ≥ 37 (necesario en Android 17 para que Google Play y WebView funcionen; es más lento). `1` fuerza, `0` desactiva |
 | `MIN_FREE_GB` | `25` | Espacio libre mínimo exigido |
 | `BOOT_TIMEOUT` | `600` | Segundos que `start` espera a que Android arranque. Si se pasa, abre la ventana igual |
@@ -98,14 +98,14 @@ seguido de `install`.
 - **`Not enough space to create userdata partition`**: falta espacio. Libera disco o baja
   `DATA_SIZE` (por ejemplo `DATA_SIZE=4G`) y haz `reset avd`.
 - **El emulador no arranca o se cierra**: mira el log en `/tmp/android-emulator.log`.
-- **La ventana se cerraba sola**: pasaba cuando se cortaba un instante la conexión adb con el emulador (scrcpy sale con código 2, `Device disconnected`). Ahora `view` vigila scrcpy y lo reabre solo. El historial queda en `/tmp/scrcpy.log`.
+- **La ventana se cerraba sola (scrcpy)**: scrcpy muestra el video por la conexión adb, y adb pierde la conexión con el emulador cada cierto tiempo, sobre todo al mover cosas en pantalla (scrcpy sale con código 2, `Device disconnected`; `adb` registra `connection terminated: read failed`). No se encontró la causa del corte. Por eso la ventana nativa es ahora la predeterminada: en una prueba, matar el servidor adb tres veces no la cerró. Con `VIEWER=scrcpy`, `view` vigila scrcpy y lo reabre solo; el historial queda en `/tmp/scrcpy.log`.
 - **`Timeout esperando el arranque` tras `reset data`**: el primer arranque en frío tarda más de 4 minutos. La espera ahora es de 10 minutos (`BOOT_TIMEOUT`) y, si se pasa, la ventana se abre igual.
 - **`device offline` al principio del log**: es normal durante el arranque.
 - **Google Play o los servicios de Google se cierran solos**: Android 17 exige OpenGL ES 3.1 y el modo `host` de macOS solo ofrece 3.0, así que WebView falla (`gl_version_info.cc ... VERSION =` en `adb logcat -b crash`). Solo pasa en Android 17 (API 37). El script lo resuelve arrancando con `-gpu host -feature GuestAngle`; con Android 16 (el valor por defecto) no hace falta.
 - **Chrome muestra la página en blanco o con el texto roto**: es el modo `-gpu angle_indirect`. Parece más rápido (17 ms frente a 21 ms por fotograma), pero corrompe el renderizado en Chrome. No lo uses.
 - **No puedo escribir `@`**: usa `./android-emulator.sh type 'usuario@gmail.com'` con el cursor en el campo de texto.
 - **Todo el Mac va extremadamente lento**: el emulador usa en el Mac su RAM más ~3,5 GB de memoria gráfica. Con 6 GB de RAM llegó a ocupar 14 GB y dejó el Mac en swap (7+ GB). Usa `RAM_MB=3072` o menos y cierra navegadores con muchas pestañas. Comprueba con `top -l 1 -o mem -n 5` o el Monitor de Actividad.
-- **El scroll con el trackpad va loco (muy rápido, sigue solo, rebota)**: la ventana nativa del emulador convierte el trackpad en gestos táctiles y no hay ningún ajuste de Android que lo modere. Por eso el script muestra el emulador con **scrcpy** por defecto (`VIEWER=auto`), que envía el scroll como una rueda real. Si prefieres la ventana nativa, usa `VIEWER=emulator ./android-emulator.sh start`. Alternativas: arrastrar con clic mantenido, activar el arrastre con tres dedos (Ajustes del Sistema → Accesibilidad → Control del puntero → Opciones del trackpad) o `./android-emulator.sh scroll down`.
+- **El scroll con el trackpad va loco (muy rápido, sigue solo, rebota)**: la ventana nativa del emulador convierte el trackpad en gestos táctiles y no hay ningún ajuste de Android que lo modere. scrcpy envía el scroll como una rueda real y por eso se usó antes, pero se cierra solo (ver arriba). Si el scroll de la ventana nativa te resulta incómodo, prueba `VIEWER=scrcpy ./android-emulator.sh start` y acepta que la ventana se reabra sola de vez en cuando. Alternativas: arrastrar con clic mantenido, activar el arrastre con tres dedos (Ajustes del Sistema → Accesibilidad → Control del puntero → Opciones del trackpad) o `./android-emulator.sh scroll down`.
 - **Va lento**: usa Android 16 (~17 ms por fotograma, ~60 fps). En Android 17 con GuestAngle son ~21 ms (~47 fps). Bajar la resolución no lo mejora, porque el límite es la latencia gráfica. Lo que sí influye es la carga del Mac: con poca RAM libre (swap alto) o procesos al 100 % de CPU (antivirus corporativo, navegadores con muchas pestañas) el emulador se ralentiza. Revisa el Monitor de Actividad.
 - **Aviso de que `sdkmanager` está obsoleto**: es solo un aviso, funciona igual.
 

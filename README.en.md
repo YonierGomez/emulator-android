@@ -9,8 +9,7 @@ Spanish version: [README.md](README.md).
 Two tools in one repository:
 
 1. **`android-emulator.sh`**: one script that installs and runs the official Android Emulator (ARM64 image with Google
-   Play) on an Apple Silicon Mac, using native hardware acceleration. The window is shown with
-   [scrcpy](https://github.com/Genymobile/scrcpy), so trackpad scrolling works.
+   Play) on an Apple Silicon Mac, using native hardware acceleration. The window is the emulator's native one, which does not depend on adb and does not close by itself. `VIEWER=scrcpy` switches to [scrcpy](https://github.com/Genymobile/scrcpy) (nicer trackpad scrolling, but it closes when adb drops).
 2. **`watch-bridge/`**: set up a factory-reset **Google Pixel Watch 5 without an Android phone**. The Pixel Watch app
    runs in the emulator, and a Bluetooth relay connects it to your real watch through your Mac.
 
@@ -67,8 +66,8 @@ watch shows it is waiting for a phone. Detailed guide, troubleshooting table and
 ## Known limitations
 
 - Tested on one setup only: Apple Silicon Mac, macOS 27.2.1, emulator 37.3.10, Android 16, one Pixel Watch 5.
-- The emulator window (scrcpy) can close by itself when adb drops its connection; it reopens in about a second.
-  The root cause is not known.
+- With `VIEWER=scrcpy` the window can close by itself when adb drops its connection (it reopens in about a second).
+  The root cause of the adb drop is not known. The native window, the default, is not affected.
 - `tools/drive_app.sh` taps by coordinates on a 1080x2424 screen.
 
 ## Contributing, security, license

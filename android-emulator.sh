@@ -17,8 +17,9 @@ GPU_MODE="${GPU_MODE:-host}"
 # OJO: 'angle_indirect' es más rápido pero CORROMPE el texto en Chrome.
 GUEST_ANGLE="${GUEST_ANGLE:-auto}"
 MIN_FREE_GB="${MIN_FREE_GB:-25}"
-# Visor: "scrcpy" (recomendado: scroll con trackpad normal, la ventana se puede cerrar sin apagar el
-# emulador y gasta menos RAM) o "emulator" (ventana nativa del emulador). "auto" = scrcpy si está instalado.
+# Visor: "emulator" (ventana nativa; es la opción por defecto: no depende de adb y no se cierra sola) o "scrcpy"
+# (ventana vigilada que se reabre sola; scroll de trackpad más cómodo, pero se cierra cuando adb pierde la conexión).
+# "auto" = emulator.
 VIEWER="${VIEWER:-auto}"
 
 ANDROID_HOME="${ANDROID_HOME:-/opt/homebrew/share/android-commandlinetools}"
@@ -78,7 +79,9 @@ cmd_install() {
   /usr/libexec/java_home >/dev/null 2>&1 || brew install --cask temurin
   [ -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ] || brew install --cask android-commandlinetools
 
-  command -v scrcpy >/dev/null || { info "Instalando scrcpy (visor con scroll correcto)…"; brew install scrcpy || warn "No se pudo instalar scrcpy; se usará la ventana del emulador."; }
+  if [ "$VIEWER" = scrcpy ]; then
+    command -v scrcpy >/dev/null || { info "Instalando scrcpy…"; brew install scrcpy || warn "No se pudo instalar scrcpy; se usará la ventana del emulador."; }
+  fi
 
   info "Aceptando licencias…"
   yes | sdkmanager --licenses >/dev/null 2>&1 || true
@@ -119,14 +122,20 @@ EOF
   info "Listo. Arranca con: $0 start"
 }
 
-viewer() { if [ "$VIEWER" = auto ]; then command -v scrcpy >/dev/null && echo scrcpy || echo emulator; else echo "$VIEWER"; fi; }
+viewer() { if [ "$VIEWER" = auto ]; then echo emulator; elif [ "$VIEWER" = scrcpy ] && ! command -v scrcpy >/dev/null; then echo emulator; else echo "$VIEWER"; fi; }
 
 SCRCPY_LOG="/tmp/scrcpy.log"
 view_running() { pgrep -f "android-emulator.sh __view_loop" >/dev/null 2>&1 || pgrep -f "scrcpy.*emulator-" >/dev/null 2>&1; }
 
-cmd_view() { # Abre (o reabre) la ventana con scrcpy, vigilada para que se reabra sola
-  command -v scrcpy >/dev/null || die "scrcpy no está instalado (brew install scrcpy)."
+cmd_view() { # Trae al frente la ventana nativa o, con VIEWER=scrcpy, abre scrcpy vigilado para que se reabra solo
   emu_running || die "El emulador no está corriendo. Usa: $0 start"
+  if [ "$(viewer)" = emulator ]; then
+    osascript -e 'tell application "System Events" to set frontmost of (first process whose name contains "qemu-system") to true' >/dev/null 2>&1 \
+      && info "Ventana del emulador al frente." \
+      || warn "No pude traer la ventana al frente. Si la cerraste, el emulador se apagó: $0 start"
+    return 0
+  fi
+  command -v scrcpy >/dev/null || die "scrcpy no está instalado (brew install scrcpy)."
   view_running && { info "La ventana ya está abierta."; return 0; }
   : > "$SCRCPY_LOG"
   python3 - "$0" "$SCRCPY_LOG" <<'EOF'
@@ -263,7 +272,7 @@ Uso: $0 [-y] <comando>
 
   install              Instala todo y crea el AVD '$AVD_NAME' (idempotente)
   start [args emulator] Arranca el emulador (desvinculado de la terminal)
-  view                 Abre/reabre la ventana (scrcpy) si la cerraste
+  view                 Trae la ventana al frente (con VIEWER=scrcpy abre/reabre scrcpy)
   stop                 Detiene el emulador
   type 'texto'         Escribe texto en el campo enfocado (para @ y símbolos)
   scroll up|down [n]   Hace scroll con un gesto limpio (sin la inercia doble del trackpad)

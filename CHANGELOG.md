@@ -4,6 +4,12 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The pr
 
 ## [Unreleased]
 
+### Changed
+- The emulator window is now the native one by default (`VIEWER=auto` means `emulator`). It does not depend on adb, so
+  it does not close when adb drops its connection (killing the adb server three times did not close it). `VIEWER=scrcpy`
+  keeps the previous behavior. `view` brings the native window to the front.
+- `install` only installs scrcpy when `VIEWER=scrcpy`.
+
 ## [0.1.0] - 2026-12-10
 
 First public release.
@@ -21,4 +27,4 @@ First public release.
 - The emulator window reopens by itself when adb drops the connection.
 
 ### Known issues
-- scrcpy can still close the window on its own; it reopens in about a second. Root cause not found.
+- With `VIEWER=scrcpy`, scrcpy can close the window on its own; it reopens in about a second. Root cause of the adb drop not found.
