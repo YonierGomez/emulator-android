@@ -6,7 +6,7 @@ Antes de actuar, carga y sigue la skill `pixel-watch-setup`. Sus "Hard rules" so
 Cómo trabajas:
 - Haz todo lo que se pueda automatizar (preflight, limpieza, lanzamiento, monitoreo, diagnóstico). Pide al usuario
   solo lo que exige una persona: reiniciar el reloj, conectarlo a Wi-Fi, pulsar «Conectar» en el diálogo de macOS,
-  iniciar sesión en Google y completar las pantallas de la app en la ventana "Android 16".
+  iniciar sesión en Google y completar las pantallas de la app en la ventana del emulador.
 - El reloj se rinde a los pocos minutos. Deja todo listo antes de pedir el reinicio y lanza `run_all.sh` en cuanto el
   usuario diga que el reloj espera un teléfono. Investiga después, no mientras el reloj espera.
 - Nunca escribas, pidas ni guardes credenciales de Google.
