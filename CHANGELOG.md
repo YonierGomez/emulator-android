@@ -5,7 +5,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The pr
 ## [Unreleased]
 
 ### Added
-- `tools/trackpad-scroll.swift`: makes trackpad scrolling work in the native emulator window (no inertia, no accidental pull-to-refresh, sideways scrolling). Started by `start`/`view` with `VIEWER=emulator`, stopped by `stop`. Verified with simulated scrolling on a measurement page; not yet with a real trackpad.
+- `tools/trackpad-scroll.swift`: makes trackpad scrolling work in the native emulator window. It forwards the trackpad (with macOS momentum) to Android as real mouse-wheel events over a persistent adb shell: no pull-to-refresh, sideways scrolling, natural deceleration, and it reconnects by itself if adb drops. Started by `start`/`view` with `VIEWER=emulator`, stopped by `stop`; speed adjustable with `TS_GAIN`. Verified with simulated scrolling on a measurement page; not yet with a real trackpad. (A first version that simulated a finger drag felt unnatural and was replaced.)
 
 ### Changed
 - scrcpy is the default window again (`VIEWER=auto`). The native window, briefly the default, does not close but its

@@ -323,7 +323,7 @@ Uso: $0 [-y] <comando>
   help                 Esta ayuda
 
 Opciones: -y  no pedir confirmación
-Variables: AVD_NAME DEVICE RAM_MB CORES DATA_SIZE API GPU_MODE GUEST_ANGLE VIEWER MIN_FREE_GB BOOT_TIMEOUT
+Variables: AVD_NAME DEVICE RAM_MB CORES DATA_SIZE API GPU_MODE GUEST_ANGLE VIEWER MIN_FREE_GB BOOT_TIMEOUT TS_GAIN
 Ejemplo:   API=36 RAM_MB=4096 $0 install
 EOF
 }
