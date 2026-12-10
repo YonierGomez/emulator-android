@@ -17,9 +17,9 @@ GPU_MODE="${GPU_MODE:-host}"
 # OJO: 'angle_indirect' es más rápido pero CORROMPE el texto en Chrome.
 GUEST_ANGLE="${GUEST_ANGLE:-auto}"
 MIN_FREE_GB="${MIN_FREE_GB:-25}"
-# Visor: "emulator" (ventana nativa; es la opción por defecto: no depende de adb y no se cierra sola) o "scrcpy"
-# (ventana vigilada que se reabre sola; scroll de trackpad más cómodo, pero se cierra cuando adb pierde la conexión).
-# "auto" = emulator.
+# Visor: "scrcpy" (por defecto: el scroll del trackpad funciona bien, también el lateral; a veces se cierra y se
+# reabre sola en ~1 s) o "emulator" (ventana nativa: no se cierra, pero el scroll del trackpad es muy tosco: recarga la
+# página al subir, llega al final al bajar y no hay scroll lateral). "auto" = scrcpy si está instalado.
 VIEWER="${VIEWER:-auto}"
 
 ANDROID_HOME="${ANDROID_HOME:-/opt/homebrew/share/android-commandlinetools}"
@@ -79,8 +79,8 @@ cmd_install() {
   /usr/libexec/java_home >/dev/null 2>&1 || brew install --cask temurin
   [ -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ] || brew install --cask android-commandlinetools
 
-  if [ "$VIEWER" = scrcpy ]; then
-    command -v scrcpy >/dev/null || { info "Instalando scrcpy…"; brew install scrcpy || warn "No se pudo instalar scrcpy; se usará la ventana del emulador."; }
+  if [ "$VIEWER" != emulator ]; then
+    command -v scrcpy >/dev/null || { info "Instalando scrcpy (visor con scroll correcto)…"; brew install scrcpy || warn "No se pudo instalar scrcpy; se usará la ventana del emulador."; }
   fi
 
   info "Aceptando licencias…"
@@ -122,7 +122,11 @@ EOF
   info "Listo. Arranca con: $0 start"
 }
 
-viewer() { if [ "$VIEWER" = auto ]; then echo emulator; elif [ "$VIEWER" = scrcpy ] && ! command -v scrcpy >/dev/null; then echo emulator; else echo "$VIEWER"; fi; }
+viewer() {
+  if [ "$VIEWER" = emulator ]; then echo emulator
+  elif command -v scrcpy >/dev/null; then echo scrcpy
+  else echo emulator; fi
+}
 
 SCRCPY_LOG="/tmp/scrcpy.log"
 view_running() { pgrep -f "android-emulator.sh __view_loop" >/dev/null 2>&1 || pgrep -f "scrcpy.*emulator-" >/dev/null 2>&1; }
@@ -160,6 +164,8 @@ view_loop() {
     echo "[$(date +%T)] abriendo scrcpy"
     rc=0; scrcpy -s emulator-5554 --window-title "$title" --max-fps 60 || rc=$?
     echo "[$(date +%T)] scrcpy terminó con código $rc"
+    # Informe para encontrar la causa de los cortes: estado del Mac y últimos cortes de adb en ese instante.
+    [ "$rc" = 0 ] || echo "[$(date +%T)]   estado: swap usado=$(sysctl -n vm.swapusage | sed -E 's/.*used = ([0-9.]+M).*/\1/'), carga=$(sysctl -n vm.loadavg | tr -d '{}'), qemu CPU=$(ps -o %cpu= -p "$(pgrep -f "qemu-system.*-avd $AVD_NAME" | head -1)" 2>/dev/null | tr -d ' ')%, adb: $(tail -n 1 "${TMPDIR:-/tmp}/adb.$(id -u).log" 2>/dev/null | cut -c1-90)"
     [ "$rc" = 0 ] && break                       # el usuario cerró la ventana
     fails=$((fails + 1)); [ "$fails" -ge 30 ] && { echo "demasiados fallos seguidos; me detengo"; break; }
     sleep 1

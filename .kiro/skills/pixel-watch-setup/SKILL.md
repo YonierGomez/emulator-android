@@ -26,7 +26,7 @@ All paths below are relative to the repository root. `ADB=/opt/homebrew/share/an
 - **Never open the real RFCOMM channel early.** The watch closes it after ~0.5 s if nobody answers. The bridge opens
   it lazily when the fake watch connects over TCP. Do not change that.
 - **Never type, ask for or store Google credentials.** Open the sign-in screen and let the user type in the emulator
-  window ("Android Emulator - Pixel_36"). Do not relaunch Play Store or any activity while the user is signing in: that cancels the
+  window ("Android 16"). Do not relaunch Play Store or any activity while the user is signing in: that cancels the
   sign-in ("No new account added: Assume the user canceled").
 - **Wait for a real account** with `dumpsys account | sed -n 's/.*Accounts: \([0-9]*\).*/\1/p'` (> 0), not by grepping
   `type=com.google` (it matches authenticator entries even with zero accounts).
@@ -42,7 +42,7 @@ All paths below are relative to the repository root. `ADB=/opt/homebrew/share/an
 
 ```bash
 ./android-emulator.sh status            # start it if needed: ./android-emulator.sh start
-./android-emulator.sh view              # brings the native window to the front
+./android-emulator.sh view              # scrcpy window with auto-reopen watchdog
 watch-bridge/tools/status.sh            # processes, app, account, setup step, Mac link, Wear OS channel
 ```
 

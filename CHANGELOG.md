@@ -5,10 +5,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The pr
 ## [Unreleased]
 
 ### Changed
-- The emulator window is now the native one by default (`VIEWER=auto` means `emulator`). It does not depend on adb, so
-  it does not close when adb drops its connection (killing the adb server three times did not close it). `VIEWER=scrcpy`
-  keeps the previous behavior. `view` brings the native window to the front.
-- `install` only installs scrcpy when `VIEWER=scrcpy`.
+- scrcpy is the default window again (`VIEWER=auto`). The native window, briefly the default, does not close but its
+  trackpad scrolling is unusable: it reloads pages when scrolling up, jumps to the end when scrolling down, and has no
+  sideways scrolling. `VIEWER=emulator` still selects it.
+- On every scrcpy drop the watchdog logs swap, load, emulator CPU and the last adb event to `/tmp/scrcpy.log`.
 
 ## [0.1.0] - 2026-12-10
 
@@ -27,4 +27,4 @@ First public release.
 - The emulator window reopens by itself when adb drops the connection.
 
 ### Known issues
-- With `VIEWER=scrcpy`, scrcpy can close the window on its own; it reopens in about a second. Root cause of the adb drop not found.
+- scrcpy can close the window on its own; it reopens in about a second. Root cause of the adb drop not found (it does not reproduce with simulated gestures, only with a real trackpad).

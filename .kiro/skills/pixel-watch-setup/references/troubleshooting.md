@@ -1,7 +1,7 @@
 # Troubleshooting by log signature
 
 Logs: `/tmp/bridge.log` (Mac helper), `/tmp/fake_watch.log` (fake watch, Bumble `-v`), `/tmp/proxy.log` (Flow15),
-`/tmp/scrcpy.log` (only with `VIEWER=scrcpy`), `/tmp/android-emulator.log` (emulator), `$ADB logcat -d` (Android).
+`/tmp/scrcpy.log` (emulator window), `/tmp/android-emulator.log` (emulator), `$ADB logcat -d` (Android).
 
 | Signature | Cause | Fix |
 |---|---|---|
@@ -15,7 +15,7 @@ Logs: `/tmp/bridge.log` (Mac helper), `/tmp/fake_watch.log` (fake watch, Bumble 
 | App shows `GMS check in error` / abort setup | The watch has no internet | Connect the watch to Wi-Fi from the watch before pairing |
 | proxy: `proxy listo` but no `el reloj abrió un canal Flow15` | Expected with Pixel Watch 5: it does not use Flow15 | Nothing to do; Wi-Fi on the watch covers internet |
 | `OSError: [Errno 48] ... address already in use` (7700-7702) | Leftover fake_watch / watch-proxy | `watch-bridge/tools/reset_state.sh` |
-| scrcpy.log: `WARN: Device disconnected`, `scrcpy terminó con código 2` (only with `VIEWER=scrcpy`) | Brief adb transport drop | The `view` watchdog reopens the window in ~1 s. The native window (default) is not affected |
+| scrcpy.log: `WARN: Device disconnected`, `scrcpy terminó con código 2` | Brief adb transport drop (root cause unknown) | The `view` watchdog reopens the window in ~1 s and logs swap, load, CPU and the last adb event to `/tmp/scrcpy.log` |
 | `Timeout esperando el arranque` | Cold boot after `reset data` | `start` now waits `BOOT_TIMEOUT` (600 s) and opens the window anyway |
 | Play Store sign-in screen closes by itself | Something relaunches Play Store or an activity during sign-in | Stop any background loop touching the emulator; reopen `$ADB shell am start -a android.settings.ADD_ACCOUNT_SETTINGS --esa account_types com.google` |
 | `drive_app.sh` does not tap "Pair" | It waits for `CÓDIGO` in `/tmp/fake_watch.log`; the screen layout may have changed | Screenshot (`$ADB exec-out screencap -p > /tmp/emu.png`), dump UI (`uiautomator dump`), adjust coordinates in `drive_app.sh` (screen 1080x2424) |

@@ -9,7 +9,7 @@ Spanish version: [README.md](README.md).
 Two tools in one repository:
 
 1. **`android-emulator.sh`**: one script that installs and runs the official Android Emulator (ARM64 image with Google
-   Play) on an Apple Silicon Mac, using native hardware acceleration. The window is the emulator's native one, which does not depend on adb and does not close by itself. `VIEWER=scrcpy` switches to [scrcpy](https://github.com/Genymobile/scrcpy) (nicer trackpad scrolling, but it closes when adb drops).
+   Play) on an Apple Silicon Mac, using native hardware acceleration. The window is shown with [scrcpy](https://github.com/Genymobile/scrcpy) under a watchdog that reopens it in about a second if it closes. scrcpy sends real wheel events, so trackpad scrolling (also sideways) works. `VIEWER=emulator` uses the native emulator window instead: it never closes, but its trackpad scrolling is very rough (reloads pages when scrolling up, jumps to the end when scrolling down, no sideways scrolling).
 2. **`watch-bridge/`**: set up a factory-reset **Google Pixel Watch 5 without an Android phone**. The Pixel Watch app
    runs in the emulator, and a Bluetooth relay connects it to your real watch through your Mac.
 
@@ -66,8 +66,9 @@ watch shows it is waiting for a phone. Detailed guide, troubleshooting table and
 ## Known limitations
 
 - Tested on one setup only: Apple Silicon Mac, macOS 27.2.1, emulator 37.3.10, Android 16, one Pixel Watch 5.
-- With `VIEWER=scrcpy` the window can close by itself when adb drops its connection (it reopens in about a second).
-  The root cause of the adb drop is not known. The native window, the default, is not affected.
+- The scrcpy window can close by itself when adb drops its connection (it reopens in about a second). The root cause is
+  not known: it does not reproduce with simulated gestures or scroll bursts, only with a real trackpad. On every drop the
+  watchdog logs swap, load, emulator CPU and the last adb event to `/tmp/scrcpy.log`; please attach those lines to an issue.
 - `tools/drive_app.sh` taps by coordinates on a 1080x2424 screen.
 
 ## Contributing, security, license
