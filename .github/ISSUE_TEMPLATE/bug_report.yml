@@ -1,0 +1,63 @@
+name: Bug report
+description: Something does not work (emulator, window, Pixel Watch setup)
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. **Redact before pasting**: never attach `keys.json` or `captures/`, and replace your watch's
+        Bluetooth address with `AA:BB:CC:DD:EE:FF`. Check the
+        [troubleshooting table](https://github.com/YonierGomez/emulator-android/blob/main/.kiro/skills/pixel-watch-setup/references/troubleshooting.md) first.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - android-emulator.sh (emulator, window, install)
+        - watch-bridge (Pixel Watch setup)
+        - Documentation
+        - Kiro skill or agent
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Mac and macOS
+      placeholder: "MacBook Pro M3, macOS 27.2"
+    validations:
+      required: true
+  - type: input
+    id: emu
+    attributes:
+      label: Emulator and Android image
+      placeholder: "emulator 37.3.10, Android 16 (API 36) google_apis_playstore arm64"
+  - type: input
+    id: watch
+    attributes:
+      label: Watch model and Google Pixel Watch app version
+      placeholder: "Pixel Watch 5, app 5.1.0"
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Exact commands you ran, in order.
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: status
+    attributes:
+      label: Output of `watch-bridge/tools/status.sh`
+      render: text
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant log lines (redacted)
+      description: From `/tmp/bridge.log`, `/tmp/fake_watch.log` or `adb logcat -d`. A few lines around the error are enough.
+      render: text

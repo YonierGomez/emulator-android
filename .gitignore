@@ -1,0 +1,22 @@
+# Entorno de Python
+watch-bridge/.venv/
+__pycache__/
+
+# Claves de enlace Bluetooth (secretos del emparejamiento con el emulador)
+watch-bridge/keys.json
+watch-bridge/keys.json.bak.*
+
+# APK de Google Pixel Watch (software de Google, se descarga de Play Store)
+watch-bridge/apk/
+
+# Capturas del canal Wear OS (contienen identificadores del reloj y de la cuenta)
+watch-bridge/captures/
+
+# Binarios compilados y estado local del ayudante del Mac
+watch-bridge/mac/watch-bridge
+watch-bridge/mac/watch-proxy
+watch-bridge/mac/watch-proxy-diag
+watch-bridge/mac/watch-scan
+watch-bridge/mac/proxy_channels
+
+.DS_Store

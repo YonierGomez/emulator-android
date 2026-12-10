@@ -1,0 +1,69 @@
+{
+  "name": "pixel-watch",
+  "description": "Configura y diagnostica un Google Pixel Watch 5 con el emulador de Android del Mac y el puente Bluetooth watch-bridge, sin teléfono Android.",
+  "welcomeMessage": "Listo para configurar tu Pixel Watch. Primero reviso el emulador y el puente; te pediré reiniciar el reloj solo cuando todo esté listo.",
+  "prompt": "file://../prompts/pixel-watch.md",
+  "tools": ["read", "write", "shell", "web", "subagent"],
+  "resources": [
+    "skill://.kiro/skills/pixel-watch-setup/SKILL.md",
+    "file://watch-bridge/README.md",
+    "file://README.md"
+  ],
+  "includeMcpJson": false,
+  "permissions": {
+    "rules": [
+      { "capability": "fs_read", "effect": "allow" },
+      { "capability": "skill", "effect": "allow" },
+      { "capability": "web_fetch", "effect": "allow" },
+      { "capability": "web_search", "effect": "allow" },
+      {
+        "capability": "shell",
+        "match": [
+          "./android-emulator.sh status*",
+          "./android-emulator.sh view*",
+          "./android-emulator.sh start*",
+          "watch-bridge/tools/status.sh*",
+          "tools/status.sh*",
+          "watch-bridge/tools/reset_state.sh*",
+          "tools/reset_state.sh*",
+          "cd watch-bridge && tools/run_all.sh *",
+          "tools/run_all.sh *",
+          "watch-bridge/mac/watch-scan*",
+          "mac/watch-scan*",
+          "blueutil --info *",
+          "blueutil --paired*",
+          "tail *",
+          "grep *",
+          "cat /tmp/*",
+          "pgrep *",
+          "ps *",
+          "lsof -i*",
+          "date*",
+          "git status*",
+          "git log*",
+          "git diff*",
+          "/opt/homebrew/share/android-commandlinetools/platform-tools/adb devices*",
+          "/opt/homebrew/share/android-commandlinetools/platform-tools/adb get-state*",
+          "/opt/homebrew/share/android-commandlinetools/platform-tools/adb logcat -d*",
+          "/opt/homebrew/share/android-commandlinetools/platform-tools/adb exec-out screencap*",
+          "/opt/homebrew/share/android-commandlinetools/platform-tools/adb shell dumpsys *",
+          "/opt/homebrew/share/android-commandlinetools/platform-tools/adb shell pm list *",
+          "/opt/homebrew/share/android-commandlinetools/platform-tools/adb shell getprop *"
+        ],
+        "effect": "allow"
+      },
+      {
+        "capability": "shell",
+        "match": [
+          "*android-emulator.sh*reset*",
+          "*rm -rf*",
+          "*git push --force*",
+          "*git reset --hard*",
+          "*gh pr merge*--admin*"
+        ],
+        "effect": "ask"
+      },
+      { "capability": "shell", "match": ["*kill -9*", "*pkill -9*", "sudo *"], "effect": "deny" }
+    ]
+  }
+}

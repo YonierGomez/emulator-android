@@ -1,0 +1,146 @@
+# Emulador de Android en macOS (Apple Silicon)
+
+![CI](https://img.shields.io/github/actions/workflow/status/YonierGomez/emulator-android/ci.yml?branch=main&style=flat-square)
+![License](https://img.shields.io/github/license/YonierGomez/emulator-android?style=flat-square)
+![Last commit](https://img.shields.io/github/last-commit/YonierGomez/emulator-android?style=flat-square)
+
+**English:** see [README.en.md](README.en.md).
+
+Emulador oficial de Android (Android Emulator + imagen ARM64 con Google Play) usando
+la aceleración nativa de macOS (Hypervisor.framework). Todo se gestiona con un único script:
+`android-emulator.sh`.
+
+## Requisitos
+
+- Mac con Apple Silicon (M1 o superior). En Intel funciona, pero con imágenes lentas.
+- [Homebrew](https://brew.sh)
+- **25 GB libres** de disco como mínimo (la imagen ocupa ~4 GB y los datos del AVD 16 GB).
+- 8 GB de RAM como mínimo. La configuración por defecto asigna 3 GB al invitado; el proceso del emulador llega a ocupar unos 6,5 GB en el Mac (RAM del invitado + memoria gráfica).
+
+## Inicio rápido
+
+```bash
+cd ~/emulator-android
+./android-emulator.sh install     # una sola vez
+./android-emulator.sh start       # arranca el emulador
+```
+
+El primer arranque tarda unos minutos. Los siguientes son casi instantáneos (snapshot).
+El emulador se lanza desvinculado de la terminal: sigue abierto aunque la cierres. La ventana la muestra `scrcpy`; si la cierras, el emulador sigue vivo y la reabres con `./android-emulator.sh view`.
+
+## Comandos
+
+| Comando | Qué hace |
+|---|---|
+| `install` | Instala JDK, SDK, emulador y la imagen más reciente, y crea el AVD. Es idempotente. |
+| `start [args]` | Arranca el emulador y espera a que Android termine de iniciar. |
+| `view` | Abre o reabre la ventana (scrcpy). Si se corta la conexión con el emulador, la ventana se reabre sola en ~1 s. Si la cierras tú, se queda cerrada. Cerrar la ventana no apaga el emulador. |
+| `stop` | Detiene el emulador. |
+| `scroll up|down [n]` | Hace scroll con un gesto limpio, sin la inercia doble del trackpad. |
+| `type 'texto'` | Escribe texto en el campo enfocado (útil para `@` y símbolos). |
+| `status` | Muestra SDK, AVD, estado del emulador y disco libre. |
+| `reset avd` | Borra el AVD y lo recrea con la configuración por defecto. |
+| `reset data` | Factory reset: borra datos y snapshots, conserva la configuración. |
+| `reset full [--brew]` | Elimina todo: AVDs, SDK, `~/.android` y el bloque de `PATH`. Con `--brew` desinstala también JDK y cmdline-tools. |
+| `-y` | Antes del comando, para no pedir confirmación. Ejemplo: `./android-emulator.sh -y reset full` |
+
+## Qué instala
+
+- `temurin` (JDK) y `android-commandlinetools`, con Homebrew.
+- `platform-tools` (adb), `emulator`, `platforms;android-<API>` y `system-images;android-<API>;google_apis_playstore;arm64-v8a`.
+- Por defecto `<API>` es la 36 (**Android 16**), que es la más fluida en Mac (~60 fps). Con `API=latest` usa la más reciente (hoy 37, Android 17, ~47 fps y requiere GuestAngle).
+- Un AVD llamado `Pixel_36` (Pixel 9) con 3 GB de RAM, 4 núcleos, GPU `host` y 16 GB de datos.
+- Un bloque marcado en `~/.zshrc` que añade `adb` y `emulator` al `PATH`. Abre una terminal nueva o ejecuta `source ~/.zshrc`.
+
+El SDK queda en `/opt/homebrew/share/android-commandlinetools` y los AVD en `~/.android/avd`.
+
+## Personalizar
+
+Se hace con variables de entorno al instalar:
+
+```bash
+API=36 RAM_MB=4096 CORES=4 DATA_SIZE=8G ./android-emulator.sh install
+```
+
+| Variable | Por defecto | Descripción |
+|---|---|---|
+| `AVD_NAME` | `Pixel_36` | Nombre del AVD |
+| `DEVICE` | `pixel_9` | Perfil de dispositivo (`avdmanager list device`) |
+| `API` | `36` | Versión de Android: `36` (Android 16), `latest` (la más reciente) u otra |
+| `RAM_MB` | `3072` | RAM del emulador |
+| `CORES` | `4` | Núcleos de CPU |
+| `DATA_SIZE` | `16G` | Tamaño de la partición de datos |
+| `GPU_MODE` | `host` | `host`, `swiftshader_indirect`, etc. (`angle_indirect` corrompe el texto en Chrome, no usar) |
+| `VIEWER` | `auto` | `auto` usa scrcpy si está instalado; `emulator` usa la ventana nativa |
+| `GUEST_ANGLE` | `auto` | `auto` lo activa solo en API ≥ 37 (necesario en Android 17 para que Google Play y WebView funcionen; es más lento). `1` fuerza, `0` desactiva |
+| `MIN_FREE_GB` | `25` | Espacio libre mínimo exigido |
+| `BOOT_TIMEOUT` | `600` | Segundos que `start` espera a que Android arranque. Si se pasa, abre la ventana igual |
+
+Para cambiar algo de un AVD que ya existe, ejecuta `reset avd` con las variables nuevas.
+
+## Resetear
+
+Elige el nivel que necesites, de menos a más destructivo:
+
+1. **El emulador va raro o quieres dejarlo como nuevo (conserva la config):**
+   `./android-emulator.sh reset data`
+2. **Quieres recrear el AVD con otra configuración:**
+   `API=36 ./android-emulator.sh reset avd`
+3. **Quieres dejar el Mac como si nunca lo hubieras instalado:**
+   `./android-emulator.sh reset full --brew`
+   (sin `--brew` conserva JDK y cmdline-tools, y reinstalar es más rápido).
+
+Si el emulador queda corrupto, `reset data` suele bastar. Como último recurso, `reset full`
+seguido de `install`.
+
+## Problemas frecuentes
+
+- **`Not enough space to create userdata partition`**: falta espacio. Libera disco o baja
+  `DATA_SIZE` (por ejemplo `DATA_SIZE=4G`) y haz `reset avd`.
+- **El emulador no arranca o se cierra**: mira el log en `/tmp/android-emulator.log`.
+- **La ventana se cerraba sola**: pasaba cuando se cortaba un instante la conexión adb con el emulador (scrcpy sale con código 2, `Device disconnected`). Ahora `view` vigila scrcpy y lo reabre solo. El historial queda en `/tmp/scrcpy.log`.
+- **`Timeout esperando el arranque` tras `reset data`**: el primer arranque en frío tarda más de 4 minutos. La espera ahora es de 10 minutos (`BOOT_TIMEOUT`) y, si se pasa, la ventana se abre igual.
+- **`device offline` al principio del log**: es normal durante el arranque.
+- **Google Play o los servicios de Google se cierran solos**: Android 17 exige OpenGL ES 3.1 y el modo `host` de macOS solo ofrece 3.0, así que WebView falla (`gl_version_info.cc ... VERSION =` en `adb logcat -b crash`). Solo pasa en Android 17 (API 37). El script lo resuelve arrancando con `-gpu host -feature GuestAngle`; con Android 16 (el valor por defecto) no hace falta.
+- **Chrome muestra la página en blanco o con el texto roto**: es el modo `-gpu angle_indirect`. Parece más rápido (17 ms frente a 21 ms por fotograma), pero corrompe el renderizado en Chrome. No lo uses.
+- **No puedo escribir `@`**: usa `./android-emulator.sh type 'usuario@gmail.com'` con el cursor en el campo de texto.
+- **Todo el Mac va extremadamente lento**: el emulador usa en el Mac su RAM más ~3,5 GB de memoria gráfica. Con 6 GB de RAM llegó a ocupar 14 GB y dejó el Mac en swap (7+ GB). Usa `RAM_MB=3072` o menos y cierra navegadores con muchas pestañas. Comprueba con `top -l 1 -o mem -n 5` o el Monitor de Actividad.
+- **El scroll con el trackpad va loco (muy rápido, sigue solo, rebota)**: la ventana nativa del emulador convierte el trackpad en gestos táctiles y no hay ningún ajuste de Android que lo modere. Por eso el script muestra el emulador con **scrcpy** por defecto (`VIEWER=auto`), que envía el scroll como una rueda real. Si prefieres la ventana nativa, usa `VIEWER=emulator ./android-emulator.sh start`. Alternativas: arrastrar con clic mantenido, activar el arrastre con tres dedos (Ajustes del Sistema → Accesibilidad → Control del puntero → Opciones del trackpad) o `./android-emulator.sh scroll down`.
+- **Va lento**: usa Android 16 (~17 ms por fotograma, ~60 fps). En Android 17 con GuestAngle son ~21 ms (~47 fps). Bajar la resolución no lo mejora, porque el límite es la latencia gráfica. Lo que sí influye es la carga del Mac: con poca RAM libre (swap alto) o procesos al 100 % de CPU (antivirus corporativo, navegadores con muchas pestañas) el emulador se ralentiza. Revisa el Monitor de Actividad.
+- **Aviso de que `sdkmanager` está obsoleto**: es solo un aviso, funciona igual.
+
+## Configurar un Pixel Watch sin teléfono Android
+
+La carpeta [`watch-bridge/`](watch-bridge/README.md) contiene un puente Bluetooth que permite configurar un
+Google Pixel Watch 5 usando la app Google Pixel Watch dentro de este emulador. Ver su README.
+
+Con Kiro: `kiro-cli chat --agent pixel-watch` desde la raíz del repositorio hace el proceso completo (agente en
+`.kiro/agents/`, skill `pixel-watch-setup` en `.kiro/skills/`).
+
+## ¿Se puede correr en Docker?
+
+**En macOS, en la práctica no.** No es recomendable por estos motivos:
+
+- Docker en Mac corre dentro de una VM Linux. El emulador necesita aceleración por hardware
+  (KVM en Linux), y en Docker Desktop no está disponible para contenedores, así que
+  iría **muy lento** (emulación pura por software).
+- No hay aceleración de GPU en los contenedores de Docker en Mac, así que la interfaz
+  sería lenta.
+- Las imágenes tipo `budtmo/docker-android` son x86 y se emularían sobre ARM, todavía más lento.
+- Redroid (Android en contenedor) necesita módulos del kernel (`binder`, `ashmem`) que la VM de
+  Docker Desktop no incluye.
+
+**Cuándo sí tiene sentido Docker:** en un servidor **Linux con KVM** (x86 o ARM), por ejemplo
+para CI, tests automatizados o varias instancias headless. Allí se usan imágenes como
+`budtmo/docker-android` o `redroid`, con `--device /dev/kvm`.
+
+Para correrlo en tu Mac y que vaya fluido, usa el emulador nativo con este script.
+
+## Contribuir, seguridad y licencia
+
+- Guía para contribuir: [CONTRIBUTING.md](CONTRIBUTING.md). Código de conducta: [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
+- Vulnerabilidades: [SECURITY.md](SECURITY.md) (no abras un issue público).
+- Cambios entre versiones: [CHANGELOG.md](CHANGELOG.md).
+- Licencia [MIT](LICENSE).
+
+Este proyecto no está afiliado a Google. Android, Google Play, Pixel Watch y Wear OS son marcas de Google LLC.
