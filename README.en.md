@@ -9,7 +9,7 @@ Spanish version: [README.md](README.md).
 Two tools in one repository:
 
 1. **`android-emulator.sh`**: one script that installs and runs the official Android Emulator (ARM64 image with Google
-   Play) on an Apple Silicon Mac, using native hardware acceleration. The window is shown with [scrcpy](https://github.com/Genymobile/scrcpy) under a watchdog that reopens it in about a second if it closes. scrcpy sends real wheel events, so trackpad scrolling (also sideways) works. `VIEWER=emulator` uses the native emulator window instead: it never closes, but its trackpad scrolling is very rough (reloads pages when scrolling up, jumps to the end when scrolling down, no sideways scrolling).
+   Play) on an Apple Silicon Mac, using native hardware acceleration. The window is shown with [scrcpy](https://github.com/Genymobile/scrcpy) under a watchdog that reopens it in about a second if it closes. scrcpy sends real wheel events, so trackpad scrolling (also sideways) works. `VIEWER=emulator` uses the native emulator window instead: it never closes, and `tools/trackpad-scroll` (started automatically) fixes its trackpad scrolling, which is otherwise unusable (reloads pages when scrolling up, jumps to the end when scrolling down, no sideways scrolling). It needs `swiftc` and the Accessibility / Input Monitoring permission for your terminal app. Tested with simulated scrolling only, not yet with a real trackpad.
 2. **`watch-bridge/`**: set up a factory-reset **Google Pixel Watch 5 without an Android phone**. The Pixel Watch app
    runs in the emulator, and a Bluetooth relay connects it to your real watch through your Mac.
 

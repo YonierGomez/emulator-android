@@ -12,6 +12,9 @@ watch-bridge/apk/
 # Capturas del canal Wear OS (contienen identificadores del reloj y de la cuenta)
 watch-bridge/captures/
 
+# Ayudante de scroll del trackpad (se compila al arrancar)
+tools/.bin/
+
 # Binarios compilados y estado local del ayudante del Mac
 watch-bridge/mac/watch-bridge
 watch-bridge/mac/watch-proxy

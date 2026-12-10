@@ -4,6 +4,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The pr
 
 ## [Unreleased]
 
+### Added
+- `tools/trackpad-scroll.swift`: makes trackpad scrolling work in the native emulator window (no inertia, no accidental pull-to-refresh, sideways scrolling). Started by `start`/`view` with `VIEWER=emulator`, stopped by `stop`. Verified with simulated scrolling on a measurement page; not yet with a real trackpad.
+
 ### Changed
 - scrcpy is the default window again (`VIEWER=auto`). The native window, briefly the default, does not close but its
   trackpad scrolling is unusable: it reloads pages when scrolling up, jumps to the end when scrolling down, and has no

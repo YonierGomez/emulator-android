@@ -71,7 +71,7 @@ API=36 RAM_MB=4096 CORES=4 DATA_SIZE=8G ./android-emulator.sh install
 | `CORES` | `4` | Núcleos de CPU |
 | `DATA_SIZE` | `16G` | Tamaño de la partición de datos |
 | `GPU_MODE` | `host` | `host`, `swiftshader_indirect`, etc. (`angle_indirect` corrompe el texto en Chrome, no usar) |
-| `VIEWER` | `auto` | `auto` usa scrcpy si está instalado; `emulator` usa la ventana nativa (no se cierra, pero el scroll del trackpad es muy tosco) |
+| `VIEWER` | `auto` | `auto` usa scrcpy si está instalado; `emulator` usa la ventana nativa, que no se cierra sola, junto con `tools/trackpad-scroll` (arregla su scroll del trackpad; ver abajo) |
 | `GUEST_ANGLE` | `auto` | `auto` lo activa solo en API ≥ 37 (necesario en Android 17 para que Google Play y WebView funcionen; es más lento). `1` fuerza, `0` desactiva |
 | `MIN_FREE_GB` | `25` | Espacio libre mínimo exigido |
 | `BOOT_TIMEOUT` | `600` | Segundos que `start` espera a que Android arranque. Si se pasa, abre la ventana igual |
@@ -99,7 +99,7 @@ seguido de `install`.
   `DATA_SIZE` (por ejemplo `DATA_SIZE=4G`) y haz `reset avd`.
 - **El emulador no arranca o se cierra**: mira el log en `/tmp/android-emulator.log`.
 - **La ventana de scrcpy se cierra sola**: scrcpy muestra el video por la conexión adb y se cierra (código 2, `Device disconnected`) cuando adb la pierde (`adb` registra `connection terminated: read failed`). **La causa no se ha encontrado**: con gestos y ráfagas de scroll simulados no se reproduce, pero sí con un trackpad real. El vigilante de `view` lo reabre en ~1 s y anota en `/tmp/scrcpy.log`, en cada corte, el swap usado, la carga del Mac, la CPU del emulador y el último evento de adb. Si lo sufres, abre un issue con esas líneas.
-- **La ventana nativa no es una alternativa para quien usa trackpad**: no se cierra sola, pero convierte cada evento del trackpad en un gesto táctil. Resultado medido por una persona con trackpad: al subir en el navegador recarga la página, al bajar llega hasta el final y el scroll lateral no funciona. Úsala solo con ratón o si no te importa el scroll.
+- **Ventana nativa (`VIEWER=emulator`)**: no se cierra sola, pero por sí sola convierte cada evento del trackpad en un gesto táctil: al subir en el navegador recarga la página, al bajar llega hasta el final (la inercia de macOS sigue empujando) y no hay scroll lateral. `start` y `view` lanzan por eso `tools/trackpad-scroll`, que convierte el scroll del trackpad sobre esa ventana en un arrastre de ratón que sigue a los dedos, sin inercia y en los dos ejes. Hace falta `swiftc` (`xcode-select --install`) y dar permiso a la app de terminal en *Privacidad y seguridad → Accesibilidad / Monitoreo de entrada*. Medido con scroll simulado en una página de prueba: 144 pts de dedos mueven la página 141 px; subir vuelve a 0 sin recargar; el lateral mueve 141 px. **Aún no verificado con un trackpad real.** Log: `/tmp/trackpad-scroll.log`.
 - **`Timeout esperando el arranque` tras `reset data`**: el primer arranque en frío tarda más de 4 minutos. La espera ahora es de 10 minutos (`BOOT_TIMEOUT`) y, si se pasa, la ventana se abre igual.
 - **`device offline` al principio del log**: es normal durante el arranque.
 - **Google Play o los servicios de Google se cierran solos**: Android 17 exige OpenGL ES 3.1 y el modo `host` de macOS solo ofrece 3.0, así que WebView falla (`gl_version_info.cc ... VERSION =` en `adb logcat -b crash`). Solo pasa en Android 17 (API 37). El script lo resuelve arrancando con `-gpu host -feature GuestAngle`; con Android 16 (el valor por defecto) no hace falta.

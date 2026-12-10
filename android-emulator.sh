@@ -29,6 +29,10 @@ MARK_BEGIN="# >>> android-emulator >>>"
 MARK_END="# <<< android-emulator <<<"
 LOG="/tmp/android-emulator.log"
 BOOT_TIMEOUT="${BOOT_TIMEOUT:-600}"   # segundos de espera al arranque de Android
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
+TS_SRC="$SCRIPT_DIR/tools/trackpad-scroll.swift"
+TS_BIN="$SCRIPT_DIR/tools/.bin/trackpad-scroll"
+TS_LOG="/tmp/trackpad-scroll.log"
 
 export ANDROID_HOME ANDROID_SDK_ROOT="$ANDROID_HOME"
 export PATH="$PATH:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator"
@@ -131,9 +135,34 @@ viewer() {
 SCRCPY_LOG="/tmp/scrcpy.log"
 view_running() { pgrep -f "android-emulator.sh __view_loop" >/dev/null 2>&1 || pgrep -f "scrcpy.*emulator-" >/dev/null 2>&1; }
 
+# Ayudante de scroll para la ventana nativa: sin él, el trackpad recarga la página al subir, no para al bajar y no
+# hace scroll lateral. Se compila una vez (hace falta swiftc: xcode-select --install) y se deja corriendo.
+trackpad_helper_running() { pgrep -f "tools/.bin/trackpad-scroll" >/dev/null 2>&1; }
+
+trackpad_helper_stop() { pkill -TERM -f "tools/.bin/trackpad-scroll" 2>/dev/null || true; }
+
+trackpad_helper_start() {
+  trackpad_helper_running && return 0
+  command -v swiftc >/dev/null || { warn "Falta swiftc (xcode-select --install): sin el ayudante, el scroll del trackpad en la ventana nativa no funciona bien."; return 0; }
+  if [ ! -x "$TS_BIN" ] || [ "$TS_SRC" -nt "$TS_BIN" ]; then
+    info "Compilando el ayudante de scroll del trackpad…"
+    mkdir -p "$(dirname "$TS_BIN")"
+    swiftc -swift-version 5 -O "$TS_SRC" -o "$TS_BIN" 2>"$TS_LOG" || { warn "No se pudo compilar el ayudante (ver $TS_LOG)."; return 0; }
+  fi
+  python3 - "$TS_BIN" "$TS_LOG" <<'EOF'
+import subprocess, sys
+subprocess.Popen([sys.argv[1]], stdout=open(sys.argv[2], "w"), stderr=subprocess.STDOUT,
+                 stdin=subprocess.DEVNULL, start_new_session=True)
+EOF
+  sleep 1.5
+  if trackpad_helper_running; then info "Ayudante de scroll del trackpad activo."
+  else warn "El ayudante de scroll no pudo arrancar: $(head -c 300 "$TS_LOG" | tr '\n' ' ')"; fi
+}
+
 cmd_view() { # Trae al frente la ventana nativa o, con VIEWER=scrcpy, abre scrcpy vigilado para que se reabra solo
   emu_running || die "El emulador no está corriendo. Usa: $0 start"
   if [ "$(viewer)" = emulator ]; then
+    trackpad_helper_start
     osascript -e 'tell application "System Events" to set frontmost of (first process whose name contains "qemu-system") to true' >/dev/null 2>&1 \
       && info "Ventana del emulador al frente." \
       || warn "No pude traer la ventana al frente. Si la cerraste, el emulador se apagó: $0 start"
@@ -175,7 +204,11 @@ view_loop() {
 cmd_start() {
   [ -d "$AVD_DIR" ] || die "El AVD no existe. Ejecuta: $0 install"
   local v; v="$(viewer)"
-  if emu_running; then info "El emulador ya está corriendo."; [ "$v" = scrcpy ] && cmd_view; return 0; fi
+  if emu_running; then
+    info "El emulador ya está corriendo."
+    if [ "$v" = scrcpy ]; then cmd_view; else trackpad_helper_start; fi
+    return 0
+  fi
   info "Arrancando '$AVD_NAME' (log: $LOG)…"
   # Sesión independiente: el emulador sigue vivo aunque se cierre la terminal.
   local angle=() ga="$GUEST_ANGLE" api; api="$(current_api)"
@@ -194,11 +227,11 @@ EOF
     'while [ "$(getprop sys.boot_completed)" != "1" ]; do sleep 2; done'; then
     emu_running || die "El emulador se cerró durante el arranque (ver $LOG)."
     warn "Android aún no termina de arrancar tras ${BOOT_TIMEOUT}s; abro la ventana igualmente (ver $LOG)."
-    [ "$v" = scrcpy ] && cmd_view
+    if [ "$v" = scrcpy ]; then cmd_view; else trackpad_helper_start; fi
     return 0
   fi
   info "Emulador listo: Android $(adb -e shell getprop ro.build.version.release | tr -d '\r')"
-  [ "$v" = scrcpy ] && cmd_view
+  if [ "$v" = scrcpy ]; then cmd_view; else trackpad_helper_start; fi
   return 0
 }
 
@@ -219,6 +252,7 @@ cmd_scroll() { # scroll up|down [veces]: gesto de dedo limpio, sin la inercia do
 }
 
 cmd_stop() {
+  trackpad_helper_stop
   pkill -f "android-emulator.sh __view_loop" 2>/dev/null || true
   pkill -f "scrcpy.*emulator-" 2>/dev/null || true
   if emu_running; then
