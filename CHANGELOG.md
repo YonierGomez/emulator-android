@@ -8,6 +8,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The pr
 - `tools/trackpad-scroll.swift`: makes trackpad scrolling work in the native emulator window. It forwards the trackpad (with macOS momentum) to Android as real mouse-wheel events over a persistent adb shell: no pull-to-refresh, sideways scrolling, natural deceleration, and it reconnects by itself if adb drops. Started by `start`/`view` with `VIEWER=emulator`, stopped by `stop`; speed adjustable with `TS_GAIN`. Verified with simulated scrolling on a measurement page; not yet with a real trackpad. (A first version that simulated a finger drag felt unnatural and was replaced.)
 
 ### Fixed
+- Sideways trackpad scrolling was inverted in native apps (Play Store, RecyclerView, Compose). Native apps and Chrome
+  read `AXIS_HSCROLL` with opposite signs, so `trackpad-scroll` now checks the foreground app every half second over a
+  second adb shell and flips the sign outside Chrome. Measured in the emulator: Play Store chips and a scrollable panel
+  in Chrome both follow the fingers in both directions. `TS_WEB_PACKAGES` lists the apps treated like Chrome.
 - `trackpad-scroll` took the scroll of any Mac window placed over the emulator: it only checked the window rectangle.
   It now intercepts only when the emulator is the front window under the pointer.
 - `trackpad-scroll` decided per event, so a gesture whose momentum left the window was split between Android and the
