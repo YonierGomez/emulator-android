@@ -39,26 +39,43 @@ let titleBar: CGFloat = 28
 let flushInterval = 1.0 / 60.0
 
 // MARK: - Ventana del emulador
-var windowRect: CGRect?
+/// Ventanas normales (capa 0) visibles, de la de delante a la de atrás, y cuál de ellas es la pantalla del teléfono.
+struct Screen {
+    var windows: [(rect: CGRect, isPhone: Bool)] = []
+    var phone: CGRect? { windows.first(where: { $0.isPhone })?.rect }
+}
+var screen = Screen()
 var lastLookup = Date.distantPast
 
-/// Mayor ventana visible de qemu-system (la pantalla del teléfono; la barra de herramientas es mucho más pequeña).
-func lookupWindow() -> CGRect? {
-    guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] else { return nil }
-    var best: CGRect?
-    for w in list {
-        guard let owner = w[kCGWindowOwnerName as String] as? String, owner.hasPrefix("qemu-system") else { continue }
-        guard (w[kCGWindowLayer as String] as? Int) == 0 else { continue }
+/// La pantalla del teléfono es la mayor ventana de qemu-system (la barra de herramientas es mucho más pequeña).
+func lookupScreen() -> Screen {
+    guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
+            as? [[String: Any]] else { return Screen() }
+    var s = Screen(), phoneIndex: Int?
+    for w in list {                                 // macOS las devuelve ordenadas de delante a atrás
+        guard (w[kCGWindowLayer as String] as? Int) == 0, (w[kCGWindowAlpha as String] as? Double ?? 1) > 0 else { continue }
         guard let dict = w[kCGWindowBounds as String], let r = CGRect(dictionaryRepresentation: dict as! CFDictionary) else { continue }
-        guard r.width > 150, r.height > 300 else { continue }
-        if best == nil || r.width * r.height > best!.width * best!.height { best = r }
+        let emu = (w[kCGWindowOwnerName as String] as? String)?.hasPrefix("qemu-system") ?? false
+        if emu, r.width > 150, r.height > 300,
+           phoneIndex == nil || r.width * r.height > s.windows[phoneIndex!].rect.width * s.windows[phoneIndex!].rect.height {
+            phoneIndex = s.windows.count
+        }
+        s.windows.append((r, false))
     }
-    return best
+    if let i = phoneIndex { s.windows[i].isPhone = true }
+    return s
 }
 
-func currentRect() -> CGRect? {
-    if Date().timeIntervalSince(lastLookup) > 1.0 { windowRect = lookupWindow(); lastLookup = Date() }
-    return windowRect
+func refreshScreen(force: Bool = false) {
+    if force || Date().timeIntervalSince(lastLookup) > 1.0 { screen = lookupScreen(); lastLookup = Date() }
+}
+
+/// ¿El puntero está sobre la pantalla del teléfono y no hay otra ventana encima? Antes bastaba con estar dentro del
+/// rectángulo, así que una ventana del Mac que tapara el emulador se quedaba sin scroll.
+func overPhone(_ p: CGPoint) -> CGRect? {
+    guard let top = screen.windows.first(where: { $0.rect.contains(p) }), top.isPhone,
+          p.y > top.rect.minY + titleBar else { return nil }
+    return top.rect
 }
 
 // MARK: - Shell de adb persistente
@@ -107,7 +124,7 @@ var sentCount = 0
 
 func flush() {
     guard pendingX != 0 || pendingY != 0 else { return }
-    let vx = pendingX * unitsPerPoint, vy = pendingY * unitsPerPoint
+    let vx = pendingX, vy = pendingY                // ya en pasos de rueda de Android
     pendingX = 0; pendingY = 0
     var cmd = "input mouse scroll \(Int(phonePoint.x)) \(Int(phonePoint.y))"
     if abs(vy) > 0.0005 { cmd += String(format: " --axis VSCROLL,%.4f", vy) }
@@ -121,22 +138,51 @@ func flush() {
 // MARK: - Interceptor de scroll
 var tapRef: CFMachPort?
 
+// Fases de un gesto de trackpad (NSEvent.Phase): 1 began, 2 changed, 4 ended, 8 cancelled, 128 mayBegin.
+// Fases de la inercia: 1 begin, 2 continue, 3 end.
+// La decisión de "este gesto es del emulador" se toma al empezar el gesto y se mantiene hasta que acaba su inercia,
+// como hace macOS con las ventanas. Si se decidiera evento a evento, al salir el puntero de la ventana durante la
+// inercia la mitad del gesto iría a Android y la otra mitad a la ventana nativa (que lo convierte en arrastres).
+var latched: CGRect?                                // ventana del teléfono si el gesto en curso es del emulador
+var inGesture = false                               // hay un gesto de trackpad (o su inercia) en curso
+
+func phoneRect(for event: CGEvent) -> CGRect? {
+    let phase = event.getIntegerValueField(.scrollWheelEventScrollPhase)
+    let momentum = event.getIntegerValueField(.scrollWheelEventMomentumPhase)
+    if phase == 1 || phase == 128 {                 // empieza un gesto: decide con la lista de ventanas al día
+        refreshScreen(force: true)
+        latched = overPhone(event.location); inGesture = true
+        return latched
+    }
+    if momentum == 1 { inGesture = true; return latched }        // la inercia sigue la decisión de su gesto
+    if inGesture && (phase != 0 || momentum != 0) {
+        if momentum == 3 { inGesture = false }
+        return latched
+    }
+    // Sin fases (rueda de ratón o un gesto del que no vimos el comienzo): se decide evento a evento.
+    refreshScreen()
+    return overPhone(event.location)
+}
+
 let callback: CGEventTapCallBack = { _, type, event, _ in
     if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
         if let t = tapRef { CGEvent.tapEnable(tap: t, enable: true) }
         return Unmanaged.passUnretained(event)
     }
     guard type == .scrollWheel else { return Unmanaged.passUnretained(event) }
-    // La rueda de un ratón normal no es "continua": se deja pasar tal cual (la ventana la maneja sola).
-    guard event.getIntegerValueField(.scrollWheelEventIsContinuous) != 0 else { return Unmanaged.passUnretained(event) }
-    guard let rect = currentRect(), rect.contains(event.location), event.location.y > rect.minY + titleBar else {
-        return Unmanaged.passUnretained(event)
-    }
+    guard let rect = phoneRect(for: event) else { return Unmanaged.passUnretained(event) }
 
     // Sentido: los deltas siguen a los dedos (scroll "natural" de macOS). Con la rueda de Android, VSCROLL negativo
     // desplaza el contenido hacia arriba, igual que un delta negativo de los dedos.
-    pendingY += Double(event.getIntegerValueField(.scrollWheelEventPointDeltaAxis1))
-    pendingX += Double(event.getIntegerValueField(.scrollWheelEventPointDeltaAxis2))
+    if event.getIntegerValueField(.scrollWheelEventIsContinuous) != 0 {
+        pendingY += Double(event.getIntegerValueField(.scrollWheelEventPointDeltaAxis1)) * unitsPerPoint
+        pendingX += Double(event.getIntegerValueField(.scrollWheelEventPointDeltaAxis2)) * unitsPerPoint
+    } else {
+        // Rueda de un ratón: un "clic" de rueda del Mac = un paso de rueda de Android. Antes se dejaba pasar y la
+        // ventana nativa la convertía en arrastres de dedo, con el mismo scroll tosco que el trackpad.
+        pendingY += Double(event.getIntegerValueField(.scrollWheelEventDeltaAxis1)) * gain
+        pendingX += Double(event.getIntegerValueField(.scrollWheelEventDeltaAxis2)) * gain
+    }
     let px = (event.location.x - rect.minX) / rect.width * phoneW
     let py = (event.location.y - rect.minY - titleBar) / (rect.height - titleBar) * phoneH
     phonePoint = CGPoint(x: min(max(px, 1), phoneW - 1), y: min(max(py, 1), phoneH - 1))
@@ -145,7 +191,7 @@ let callback: CGEventTapCallBack = { _, type, event, _ in
 
 // MARK: - main
 if CommandLine.arguments.contains("--info") {
-    if let r = lookupWindow() { print("ventana del emulador: x=\(Int(r.minX)) y=\(Int(r.minY)) w=\(Int(r.width)) h=\(Int(r.height))"); exit(0) }
+    if let r = lookupScreen().phone { print("ventana del emulador: x=\(Int(r.minX)) y=\(Int(r.minY)) w=\(Int(r.width)) h=\(Int(r.height))"); exit(0) }
     print("no encuentro la ventana del emulador"); exit(1)
 }
 
