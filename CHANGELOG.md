@@ -5,7 +5,18 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The pr
 ## [Unreleased]
 
 ### Added
-- `tools/trackpad-scroll.swift`: makes trackpad scrolling work in the native emulator window. It forwards the trackpad (with macOS momentum) to Android as real mouse-wheel events over a persistent adb shell: no pull-to-refresh, sideways scrolling, natural deceleration, and it reconnects by itself if adb drops. Started by `start`/`view` with `VIEWER=emulator`, stopped by `stop`; speed adjustable with `TS_GAIN`. Verified with simulated scrolling on a measurement page; not yet with a real trackpad. (A first version that simulated a finger drag felt unnatural and was replaced.)
+- `tools/trackpad-scroll.swift`: makes trackpad scrolling work in the native emulator window. It forwards the trackpad (with macOS momentum) to Android as real mouse-wheel events over a persistent adb shell: no pull-to-refresh, sideways scrolling, natural deceleration, and it reconnects by itself if adb drops. Started by `start`/`view` with the native window, stopped by `stop`; speed adjustable with `TS_GAIN`. Verified with a real trackpad. (A first version that simulated a finger drag felt unnatural and was replaced.)
+
+### Changed
+- The native emulator window is the default (`VIEWER=emulator`): with `tools/trackpad-scroll` its trackpad
+  scrolling works (verified with a real trackpad on both axes, and with simulated gestures in Chrome, Play Store and the
+  Google Pixel Watch app), and
+  it does not close when adb drops. `VIEWER=scrcpy` (or `auto`) still selects scrcpy; `install` only installs scrcpy
+  when it is selected.
+- When the emulator is already running, `start` and `view` use the viewer it was started with. Before, running them
+  with a different `VIEWER` opened a second window of the same phone (scrcpy next to the native window) or tried to
+  bring a native window that did not exist to the front.
+- On every scrcpy drop the watchdog logs swap, load, emulator CPU and the last adb event to `/tmp/scrcpy.log`.
 
 ### Fixed
 - Sideways trackpad scrolling was inverted in native apps (Play Store, RecyclerView, Compose). Native apps and Chrome
@@ -20,11 +31,6 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The pr
 - Mouse-wheel scrolling over the native window was passed through and turned into finger drags. It is now forwarded as
   wheel steps (one Mac wheel click = one Android wheel step, scaled by `TS_GAIN`).
 
-### Changed
-- scrcpy is the default window again (`VIEWER=auto`). The native window, briefly the default, does not close but its
-  trackpad scrolling is unusable: it reloads pages when scrolling up, jumps to the end when scrolling down, and has no
-  sideways scrolling. `VIEWER=emulator` still selects it.
-- On every scrcpy drop the watchdog logs swap, load, emulator CPU and the last adb event to `/tmp/scrcpy.log`.
 
 ## [0.1.0] - 2026-12-10
 

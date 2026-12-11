@@ -128,7 +128,7 @@ BR/EDR del reloj, en el mismo orden: `AA:BB:CC:DD:EE:FF`.
 | `GMS check in error` y "abort setup" | El reloj no tiene internet | Conecta el reloj a Wi-Fi antes de emparejar |
 | El reloj pide "Reset watch" | Pasó demasiado tiempo entre el emparejamiento con el Mac y la apertura del canal | Restablece el reloj y repite. No abras el canal real antes de tiempo |
 | `address already in use` en 7701 | Quedó un `watch-proxy` o `fake_watch.py` viejo | `lsof -ti:7700,7701,7702 \| xargs kill` |
-| La ventana del emulador desaparece | Se cortó la conexión adb y scrcpy salió | Se reabre sola en ~1 s; mira `/tmp/scrcpy.log` |
+| La ventana del emulador desaparece | Con la ventana nativa (la predeterminada): se cerró la ventana o se apagó el emulador. Con `VIEWER=scrcpy`: se cortó la conexión adb y scrcpy salió | Ventana nativa: `../android-emulator.sh status` y `start`. scrcpy: se reabre sola en ~1 s; mira `/tmp/scrcpy.log` |
 
 Más detalle del proceso de depuración en [NOTES.md](NOTES.md).
 
@@ -167,7 +167,7 @@ kiro-cli chat --agent pixel-watch
 
 - Probado en una sola configuración: Mac con Apple Silicon, macOS 27.2.1, emulador 37.3.10 con Android 16 (API 36)
   y un Pixel Watch 5. Otros relojes, versiones del emulador o de la app pueden necesitar cambios.
-- La ventana de scrcpy puede cerrarse sola cuando adb pierde la conexión con el emulador. No se ha encontrado la
+- Con `VIEWER=scrcpy`, la ventana puede cerrarse sola cuando adb pierde la conexión con el emulador (la ventana nativa, la predeterminada, no). No se ha encontrado la
   causa (no se reproduce con eventos simulados, solo con un trackpad real). Se reabre sola y deja un informe en
   `/tmp/scrcpy.log`. Si encuentras la causa, abre un issue o un PR.
 - `tools/drive_app.sh` pulsa botones por coordenadas de una pantalla de 1080x2424; con otra resolución hay que ajustarlo.

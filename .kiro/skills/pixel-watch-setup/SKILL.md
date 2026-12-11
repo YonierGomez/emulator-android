@@ -42,7 +42,7 @@ All paths below are relative to the repository root. `ADB=/opt/homebrew/share/an
 
 ```bash
 ./android-emulator.sh status            # start it if needed: ./android-emulator.sh start
-./android-emulator.sh view              # scrcpy window with auto-reopen watchdog
+./android-emulator.sh view              # bring the native window (and its trackpad scroll helper) to the front
 watch-bridge/tools/status.sh            # processes, app, account, setup step, Mac link, Wear OS channel
 ```
 

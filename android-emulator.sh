@@ -17,10 +17,11 @@ GPU_MODE="${GPU_MODE:-host}"
 # OJO: 'angle_indirect' es más rápido pero CORROMPE el texto en Chrome.
 GUEST_ANGLE="${GUEST_ANGLE:-auto}"
 MIN_FREE_GB="${MIN_FREE_GB:-25}"
-# Visor: "scrcpy" (por defecto: el scroll del trackpad funciona bien, también el lateral; a veces se cierra y se
-# reabre sola en ~1 s) o "emulator" (ventana nativa: no se cierra, pero el scroll del trackpad es muy tosco: recarga la
-# página al subir, llega al final al bajar y no hay scroll lateral). "auto" = scrcpy si está instalado.
-VIEWER="${VIEWER:-auto}"
+# Visor: "emulator" (por defecto: ventana nativa; no se cierra cuando adb se cae, y tools/trackpad-scroll le da un
+# scroll de trackpad normal, también el lateral) o "scrcpy" (muestra el video por adb: se cierra cuando adb se cae y el
+# vigilante la reabre en ~1 s). "auto" = scrcpy si está instalado.
+# Si el emulador ya está corriendo, manda el modo con el que arrancó (con o sin ventana nativa), no esta variable.
+VIEWER="${VIEWER:-emulator}"
 
 ANDROID_HOME="${ANDROID_HOME:-/opt/homebrew/share/android-commandlinetools}"
 AVD_DIR="$HOME/.android/avd/${AVD_NAME}.avd"
@@ -84,7 +85,7 @@ cmd_install() {
   [ -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ] || brew install --cask android-commandlinetools
 
   if [ "$VIEWER" != emulator ]; then
-    command -v scrcpy >/dev/null || { info "Instalando scrcpy (visor con scroll correcto)…"; brew install scrcpy || warn "No se pudo instalar scrcpy; se usará la ventana del emulador."; }
+    command -v scrcpy >/dev/null || { info "Instalando scrcpy (VIEWER=$VIEWER)…"; brew install scrcpy || warn "No se pudo instalar scrcpy; se usará la ventana del emulador."; }
   fi
 
   info "Aceptando licencias…"
@@ -127,7 +128,11 @@ EOF
 }
 
 viewer() {
-  if [ "$VIEWER" = emulator ]; then echo emulator
+  # Con el emulador ya corriendo no se puede cambiar de visor: sin ventana nativa (-no-window) solo queda scrcpy, y
+  # con ventana nativa abrir scrcpy daría dos ventanas del mismo teléfono.
+  if emu_running; then
+    if pgrep -f "qemu-system.*-avd $AVD_NAME .*-no-window" >/dev/null 2>&1; then echo scrcpy; else echo emulator; fi
+  elif [ "$VIEWER" = emulator ]; then echo emulator
   elif command -v scrcpy >/dev/null; then echo scrcpy
   else echo emulator; fi
 }
@@ -159,9 +164,11 @@ EOF
   else warn "El ayudante de scroll no pudo arrancar: $(head -c 300 "$TS_LOG" | tr '\n' ' ')"; fi
 }
 
-cmd_view() { # Trae al frente la ventana nativa o, con VIEWER=scrcpy, abre scrcpy vigilado para que se reabra solo
+cmd_view() { # Trae al frente la ventana nativa (y su ayudante de scroll) o, si el emulador corre sin ella, abre scrcpy
   emu_running || die "El emulador no está corriendo. Usa: $0 start"
-  if [ "$(viewer)" = emulator ]; then
+  local v; v="$(viewer)"
+  [ "$VIEWER" != auto ] && [ "$VIEWER" != "$v" ] && warn "El emulador ya corre con el visor '$v'; para usar '$VIEWER': $0 stop y VIEWER=$VIEWER $0 start"
+  if [ "$v" = emulator ]; then
     trackpad_helper_start
     osascript -e 'tell application "System Events" to set frontmost of (first process whose name contains "qemu-system") to true' >/dev/null 2>&1 \
       && info "Ventana del emulador al frente." \
@@ -206,7 +213,7 @@ cmd_start() {
   local v; v="$(viewer)"
   if emu_running; then
     info "El emulador ya está corriendo."
-    if [ "$v" = scrcpy ]; then cmd_view; else trackpad_helper_start; fi
+    cmd_view
     return 0
   fi
   info "Arrancando '$AVD_NAME' (log: $LOG)…"
@@ -312,7 +319,7 @@ Uso: $0 [-y] <comando>
 
   install              Instala todo y crea el AVD '$AVD_NAME' (idempotente)
   start [args emulator] Arranca el emulador (desvinculado de la terminal)
-  view                 Trae la ventana al frente (con VIEWER=scrcpy abre/reabre scrcpy)
+  view                 Trae la ventana nativa al frente (si arrancó con VIEWER=scrcpy, abre/reabre scrcpy)
   stop                 Detiene el emulador
   type 'texto'         Escribe texto en el campo enfocado (para @ y símbolos)
   scroll up|down [n]   Hace scroll con un gesto limpio (sin la inercia doble del trackpad)
